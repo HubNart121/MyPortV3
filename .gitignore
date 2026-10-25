@@ -42,6 +42,11 @@ firebase-debug.*.log
 .env*
 !.env.example
 !.env.local.example
+# Non-secret settings for the MCP Cloud Function (see mcp-server/README.md)
+!mcp-server/.env
+
+# Firebase Hosting deploy cache
+.firebase/
 
 # vercel
 .vercel

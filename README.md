@@ -132,6 +132,18 @@ records contain metadata and links only; binary files are not embedded in JSON.
 
 Firestore and Storage rules keep each user's data under their authenticated UID.
 
+### 5. Connect Claude and ChatGPT (MCP)
+
+`mcp-server/` is a read-only MCP server that lets claude.ai, Claude Code and
+ChatGPT read the signed-in user's portfolio at `https://myport-v2.web.app/mcp`.
+It runs as the Cloud Function `mcp` behind Firebase Hosting and signs users in
+with Google OAuth, limited to the same allowed emails as the web app. Setup,
+connection steps and tests are in [mcp-server/README.md](mcp-server/README.md).
+
+```bash
+npx firebase-tools deploy --only functions:mcp,hosting
+```
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

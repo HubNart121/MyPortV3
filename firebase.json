@@ -10,7 +10,15 @@
         ".env",
         ".env.local",
         "firebase-debug.log",
-        "firebase-debug.*.log"
+        "firebase-debug.*.log",
+        ".npm-cache",
+        "tmp",
+        "output",
+        "work",
+        ".agent",
+        "*.zip",
+        "tsconfig.tsbuildinfo",
+        "mcp-server"
       ]
     }
   ],
@@ -19,5 +27,90 @@
   },
   "storage": {
     "rules": "storage.rules"
-  }
+  },
+  "hosting": {
+    "public": "mcp-server/public",
+    "ignore": [
+      "**/.*"
+    ],
+    "redirects": [
+      {
+        "source": "/",
+        "destination": "https://my-port-v2--myport-v2.asia-southeast1.hosted.app/",
+        "type": 302
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/.well-known/**",
+        "function": {
+          "functionId": "mcp",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/authorize",
+        "function": {
+          "functionId": "mcp",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/token",
+        "function": {
+          "functionId": "mcp",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/register",
+        "function": {
+          "functionId": "mcp",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/revoke",
+        "function": {
+          "functionId": "mcp",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/oauth/**",
+        "function": {
+          "functionId": "mcp",
+          "region": "asia-southeast1"
+        }
+      },
+      {
+        "source": "/mcp",
+        "function": {
+          "functionId": "mcp",
+          "region": "asia-southeast1"
+        }
+      }
+    ]
+  },
+  "functions": [
+    {
+      "source": "mcp-server",
+      "codebase": "mcp",
+      "runtime": "nodejs22",
+      "predeploy": [
+        "node scripts/mcp/sync-shared.mjs"
+      ],
+      "ignore": [
+        "node_modules",
+        "test",
+        "public",
+        "*.md",
+        "firebase.json",
+        "*.log",
+        ".env.local",
+        ".secret.local",
+        ".git"
+      ]
+    }
+  ]
 }
