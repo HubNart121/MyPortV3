@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { resolveBrowserSupabaseUrl } from '@/lib/supabase-url';
 
 // Separate instances for server and client to avoid URL conflicts
 let clientInstance: SupabaseClient | null = null;
@@ -19,6 +20,12 @@ export const getSupabase = () => {
   if (isServer) {
     // The 'gateway' container is the Nginx proxy that rewrites /rest/v1/ for PostgREST
     url = process.env.SUPABASE_SERVER_URL || 'http://gateway:8080';
+  } else {
+    url = resolveBrowserSupabaseUrl(
+      url,
+      window.location.origin,
+      process.env.NEXT_PUBLIC_APP_MODE === 'offline',
+    );
   }
 
   if (!url || !key) {

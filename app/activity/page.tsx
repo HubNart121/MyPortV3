@@ -8,7 +8,6 @@ import {
   ACTIVITY_LOG_RETENTION_DAYS,
   fetchActivityLogs,
 } from '@/lib/services/activityLogService';
-import { downloadActivityLogsExcel } from '@/lib/activityLogExcel';
 import type { ActivityAction, ActivityCategory } from '@/lib/types';
 
 const ACTIONS: Array<'all' | ActivityAction> = ['all', 'create', 'update', 'delete', 'import', 'clear', 'restore'];
@@ -100,7 +99,10 @@ export default function ActivityLogPage() {
           </button>
           <button
             className="btn btn-primary"
-            onClick={() => downloadActivityLogsExcel(visibleLogs)}
+            onClick={async () => {
+              const { downloadActivityLogsExcel } = await import('@/lib/activityLogExcel');
+              downloadActivityLogsExcel(visibleLogs);
+            }}
             disabled={visibleLogs.length === 0}
           >
             ⇩ Download Excel

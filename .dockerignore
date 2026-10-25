@@ -7,3 +7,11 @@ README.md
 .git
 .env*
 !.env.example
+tmp
+output
+work
+.agent
+.agents
+*.zip
+**/*.zip
+mcp-server

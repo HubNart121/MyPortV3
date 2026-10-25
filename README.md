@@ -12,21 +12,32 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-## ใช้งานแบบ Offline บน Docker Desktop
+## MyPort Docker Standby
 
-โหมด Offline แยกจาก Firebase Production โดยสมบูรณ์ ใช้ฐานข้อมูล PostgreSQL และที่เก็บไฟล์ภายใน Docker ของเครื่องนี้ เข้าระบบได้ทันทีโดยไม่ต้อง Login และเปิดให้เข้าถึงเฉพาะ `http://localhost:3020`
+Docker Standby เป็นแอปสำรองที่แยกจาก Firebase Production โดยสมบูรณ์ ใช้ PostgreSQL และ Local File Volume เปิดได้ทันทีโดยไม่ใช้ Google Login และรับการเชื่อมต่อเฉพาะเครื่องนี้ที่ `http://localhost:3020`
 
-### ติดตั้งครั้งแรก
+- ไม่มีการ Sync หรือดึงข้อมูลจาก Firebase อัตโนมัติ
+- Firebase environment และ credential ไม่ถูกนำเข้า Docker image
+- ข้อมูลจาก Firebase จะเข้ามาเฉพาะเมื่อผู้ใช้เลือก Backup JSON มา Restore เอง
+- Activity Log ของ Standby ถูกเก็บแยกและไม่รวมใน Backup JSON
 
-1. เปิด Docker Desktop และรอจนสถานะพร้อมใช้งาน
+### ติดตั้ง Standby ครั้งแรก
+
+1. เปิด Docker Desktop และรอจน Docker Engine พร้อมใช้งาน
 2. เปิด PowerShell ในโฟลเดอร์โปรเจกต์
-3. เรียกสคริปต์ติดตั้งพร้อมระบุไฟล์ Backup JSON v5 ล่าสุด (ยังรองรับไฟล์ v1-v4):
+3. Build และเปิด Standby ด้วยฐานข้อมูลปัจจุบันของ Docker volume หากยังไม่มี volume ระบบจะเริ่มด้วยฐานข้อมูลว่าง:
 
 ```powershell
-.\scripts\offline\Install-MyPort-Offline.ps1 -BackupJson ".\tmp\offline-safety-2026-08-02\firebase-backup-latest-2026-08-02.json"
+.\scripts\offline\Install-MyPort-Offline.ps1
 ```
 
-ระบบจะ Build Image, เปิด PostgreSQL แบบ Local, Restore ข้อมูลทั้ง 7 หมวด และพยายามดาวน์โหลดไฟล์แนบเดิมจาก Firebase Storage เข้า Local Volume ขณะที่ยังออนไลน์
+หากต้องการ Restore Backup JSON v4-v7 ระหว่างติดตั้ง สามารถระบุไฟล์เองได้ โดยสคริปต์จะไม่ดาวน์โหลดไฟล์หรือเชื่อม Firebase เพิ่มเติม:
+
+```powershell
+.\scripts\offline\Install-MyPort-Offline.ps1 -BackupJson "C:\path\my-port-v2-backup-latest.json"
+```
+
+หรือเปิดหน้า **Backup / Restore** แล้วเลือกไฟล์ Backup v7 ภายหลังก็ได้ ระบบจะตรวจ schema, จำนวนข้อมูล และ checksum ก่อนขอคำยืนยัน และ Restore ข้อมูลทั้ง 8 หมวดใน PostgreSQL transaction เดียว
 
 ### เปิด หยุด และสำรองข้อมูล
 
@@ -34,12 +45,12 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 .\scripts\offline\Start-MyPort-Offline.ps1
 .\scripts\offline\Stop-MyPort-Offline.ps1
 .\scripts\offline\Backup-MyPort-Offline.ps1
+.\scripts\offline\Test-MyPort-Standby.ps1
 ```
 
-- การ Stop จะไม่ลบข้อมูลหรือ Volume
-- Backup เป็น ZIP ชุดเดียว มี PostgreSQL dump, Backup JSON v5, ไฟล์อัปโหลด และ SHA-256 checksum
-- Restore ZIP รองรับทั้ง `backup-v5.json` และชุดเดิมที่มี `backup-v4.json`
-- ห้ามใช้ `docker compose down -v` เพราะ `-v` จะลบข้อมูล Offline
+- การ Stop ไม่ลบข้อมูลหรือ Docker volumes
+- Backup ZIP มี `backup-v7.json`, PostgreSQL dump, ไฟล์จริงจาก upload volume, manifest และ SHA-256 checksum
+- ห้ามใช้ `docker compose down -v` เพราะ `-v` จะลบฐานข้อมูลและไฟล์ของ Standby
 
 ### กู้คืนจาก Offline Backup ZIP
 
@@ -47,14 +58,17 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 .\scripts\offline\Restore-MyPort-Offline.ps1 -BackupZip "C:\path\my-port-offline-yyyyMMdd-HHmmss.zip" -Confirm RESTORE
 ```
 
-สคริปต์จะตรวจ Checksum และทดลองกู้ลง Volume ชั่วคราวก่อน จากนั้นสร้าง Backup ฉุกเฉินแล้วจึงแทนที่ฐานข้อมูลและไฟล์หลัก
+สคริปต์รองรับชุด Backup v4-v7 ตรวจ SHA-256 ทุกไฟล์ ทดลองกู้ PostgreSQL ลง volume ชั่วคราว และสร้าง Backup ฉุกเฉินก่อนแทนที่ฐานข้อมูลกับไฟล์หลัก
 
-### ข้อจำกัดสำคัญ
+หากต้องการตรวจ ZIP และทดลองกู้ลง volume ชั่วคราวโดยไม่เปลี่ยนข้อมูลหลัก ให้เพิ่ม `-ValidateOnly`
 
-- Offline และ Firebase ไม่ Sync กันอัตโนมัติหลังย้ายข้อมูล
-- ไฟล์ JSON เก็บ Metadata เท่านั้น ส่วนไฟล์จริงอยู่ใน Docker Volume และรวมอยู่ใน Offline Backup ZIP
-- หลัง Build และย้ายข้อมูลสำเร็จ แอปทำงานได้โดยไม่ใช้อินเทอร์เน็ต แต่ Docker Desktop ต้องเปิดอยู่
-- Firebase Production ไม่ถูกแก้ไขหรือลบโดยขั้นตอน Offline นี้
+### ไฟล์แนบและข้อจำกัด
+
+- ไฟล์ที่อัปโหลดผ่าน Standby ถูกเก็บใน Docker volume และรวมอยู่ใน Offline Backup ZIP
+- Backup JSON จาก Firebase มีเฉพาะ metadata และ URL ไม่ได้ฝังไฟล์ไบนารี หาก Firebase Storage ใช้งานไม่ได้ URL เดิมอาจเปิดไม่ได้จนกว่าจะอัปโหลดไฟล์เข้า Standby ใหม่
+- Standby ไม่ใช่ replica และไม่มี scheduled sync ควรดาวน์โหลด Backup JSON ล่าสุดจาก Firebase เป็นระยะขณะที่ระบบ Production ยังใช้งานได้
+- หลัง Build สำเร็จ แอปทำงานได้โดยไม่ใช้อินเทอร์เน็ต แต่ Docker Desktop ต้องเปิดอยู่
+- ขั้นตอน Standby ไม่แก้ไขหรือลบข้อมูล Firebase Production
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
@@ -107,8 +121,9 @@ categories, creates a server-side recovery snapshot, replaces the current
 account data, and verifies the stored counts. If verification fails, the server
 automatically restores the previous snapshot.
 
-Backup JSON v5 includes `expected_dividend_per_year`, remains compatible with
-older v1-v4 files, and intentionally excludes Activity Log so a portfolio
+Backup JSON v7 includes `expected_dividend_per_year`, country, platform trade,
+bank accounts, category counts, and a content checksum. It remains compatible with
+older v4-v6 files and intentionally excludes Activity Log so a portfolio
 restore cannot erase the audit trail.
 
 Restore is JSON-only, requires an authorized Firebase account and a final

@@ -10,8 +10,19 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $workingPath = Join-Path $destinationPath "my-port-offline-$stamp"
 New-Item -ItemType Directory -Path $workingPath -Force | Out-Null
 
-$jsonPath = Join-Path $workingPath 'backup-v5.json'
-Invoke-WebRequest -Uri 'http://localhost:3020/api/local/backup' -OutFile $jsonPath -UseBasicParsing
+$temporaryJsonPath = Join-Path $workingPath 'backup.json.tmp'
+Invoke-WebRequest -Uri 'http://127.0.0.1:3020/api/local/backup' -OutFile $temporaryJsonPath -UseBasicParsing -NoProxy
+$backup = Get-Content -LiteralPath $temporaryJsonPath -Raw | ConvertFrom-Json
+$schemaVersion = [int]$backup.schema_version
+if ($schemaVersion -lt 4 -or $schemaVersion -gt 7) {
+  throw "Local Backup API ส่ง schema ที่ไม่รองรับ: v$schemaVersion"
+}
+if ($schemaVersion -eq 7 -and -not $backup.manifest.content_checksum) {
+  throw 'Local Backup API ส่ง Backup v7 ที่ไม่มี checksum'
+}
+$jsonName = "backup-v$schemaVersion.json"
+$jsonPath = Join-Path $workingPath $jsonName
+Move-Item -LiteralPath $temporaryJsonPath -Destination $jsonPath
 
 docker exec my-port-v2-offline-db pg_dump -U postgres -Fc -f /tmp/my-port.dump postgres
 if ($LASTEXITCODE -ne 0) { throw 'สำรอง PostgreSQL ไม่สำเร็จ' }
@@ -24,13 +35,16 @@ docker run --rm `
   alpine:latest tar -czf /backup/uploads.tar.gz -C /source .
 if ($LASTEXITCODE -ne 0) { throw 'สำรองไฟล์อัปโหลดไม่สำเร็จ' }
 
-$files = @('backup-v5.json', 'postgres.dump', 'uploads.tar.gz')
+$files = @($jsonName, 'postgres.dump', 'uploads.tar.gz')
 $checksums = @{}
 foreach ($file in $files) {
   $checksums[$file] = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $workingPath $file)).Hash
 }
 $manifest = [ordered]@{
   format = 'my-port-v2-offline-bundle'
+  bundle_version = 2
+  backup_schema_version = $schemaVersion
+  backup_json = $jsonName
   created_at = (Get-Date).ToUniversalTime().ToString('o')
   sha256 = $checksums
 }

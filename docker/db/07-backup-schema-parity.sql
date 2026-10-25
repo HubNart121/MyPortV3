@@ -1,4 +1,4 @@
--- Keep the local PostgreSQL schema aligned with the complete JSON backup (v5).
+-- Keep the local PostgreSQL schema aligned with the complete JSON backup.
 ALTER TABLE public.stocks
   ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 

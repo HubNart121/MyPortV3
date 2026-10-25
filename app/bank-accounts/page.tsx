@@ -13,7 +13,7 @@ import {
   type BankAccountInput,
 } from '@/lib/services/bankAccountService';
 import { fetchCashTransactions } from '@/lib/services/cashTransactionService';
-import { fetchAllDividends } from '@/lib/services/portfolioService';
+import { fetchPortfolio, selectAllDividends } from '@/lib/services/portfolioService';
 
 type AccountTransactionRow = {
   id: string;
@@ -52,8 +52,9 @@ export default function BankAccountsPage() {
     queryFn: fetchCashTransactions,
   });
   const { data: dividends = [], isLoading: dividendsLoading } = useQuery({
-    queryKey: ['all-dividends'],
-    queryFn: fetchAllDividends,
+    queryKey: ['portfolio'],
+    queryFn: fetchPortfolio,
+    select: selectAllDividends,
   });
   const accountTransactions = useMemo<AccountTransactionRow[]>(() => {
     if (!viewingType) return [];

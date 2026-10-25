@@ -16,8 +16,7 @@ import {
   updateCashTransaction,
   type CashTransactionInput,
 } from '@/lib/services/cashTransactionService';
-import { parseCashTransactionFile, type CashTransactionImportPreview } from '@/lib/cashTransactionImport';
-import { downloadCashTransactionsExcel } from '@/lib/cashTransactionExcel';
+import type { CashTransactionImportPreview } from '@/lib/cashTransactionImport';
 import {
   Bar,
   BarChart,
@@ -138,6 +137,7 @@ export default function CashTransactionsPage() {
     if (!file) return;
     setReadingFile(true);
     try {
+      const { parseCashTransactionFile } = await import('@/lib/cashTransactionImport');
       setImportPreview(await parseCashTransactionFile(file));
     } catch (caught) {
       toast.show(caught instanceof Error ? caught.message : 'อ่านไฟล์ไม่สำเร็จ', 'error');
@@ -247,7 +247,10 @@ export default function CashTransactionsPage() {
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={readImportFile} style={{ display: 'none' }} />
-            <button className="btn btn-secondary" onClick={() => downloadCashTransactionsExcel(transactions)} disabled={transactions.length === 0}>
+            <button className="btn btn-secondary" onClick={async () => {
+              const { downloadCashTransactionsExcel } = await import('@/lib/cashTransactionExcel');
+              downloadCashTransactionsExcel(transactions);
+            }} disabled={transactions.length === 0}>
               ⇩ Export Excel
             </button>
             <button className="btn btn-secondary" onClick={() => fileInputRef.current?.click()} disabled={readingFile}>

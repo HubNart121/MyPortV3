@@ -1,5 +1,6 @@
--- Atomically replace all eight backup categories from normalized Backup JSON v6.
+-- Atomically replace all eight backup categories from normalized Backup JSON v7.
 -- Incoming Firebase document IDs are intentionally remapped to PostgreSQL UUIDs.
+-- The function name is retained for compatibility with existing Offline volumes.
 CREATE OR REPLACE FUNCTION public.restore_backup_v5(payload JSONB)
 RETURNS JSONB
 LANGUAGE plpgsql

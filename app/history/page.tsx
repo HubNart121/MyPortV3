@@ -3,9 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { assignMissingHistoryPlatform, fetchGlobalHistory } from '@/lib/services/portfolioService';
+import { assignMissingHistoryPlatform, fetchPortfolio, selectGlobalHistory } from '@/lib/services/portfolioService';
 import { formatCurrency, formatNumber, formatThaiDate } from '@/lib/calculations';
-import { downloadTradingHistoryExcel } from '@/lib/tradingHistoryExcel';
 import { PortBadge } from '@/components/Badges';
 import { ToastContainer, useToast } from '@/components/Toast';
 
@@ -29,8 +28,9 @@ export default function HistoryPage() {
   const queryClient = useQueryClient();
   const [isAssigningPlatform, setIsAssigningPlatform] = useState(false);
   const { data, isLoading, error } = useQuery({
-    queryKey: ['global-history'],
-    queryFn: fetchGlobalHistory,
+    queryKey: ['portfolio'],
+    queryFn: fetchPortfolio,
+    select: selectGlobalHistory,
   });
 
   const history = useMemo(() => {
@@ -85,7 +85,6 @@ export default function HistoryPage() {
     setIsAssigningPlatform(true);
     try {
       const count = await assignMissingHistoryPlatform('streaming');
-      await queryClient.invalidateQueries({ queryKey: ['global-history'] });
       await queryClient.invalidateQueries({ queryKey: ['portfolio'] });
       toast.show(count > 0 ? `บันทึก streaming ให้หุ้น History ${count} รายการแล้ว` : 'หุ้น History ระบุ PlatformTrade ครบแล้ว', 'success');
     } catch (caught) {
@@ -126,7 +125,10 @@ export default function HistoryPage() {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => downloadTradingHistoryExcel(history)}
+            onClick={async () => {
+              const { downloadTradingHistoryExcel } = await import('@/lib/tradingHistoryExcel');
+              downloadTradingHistoryExcel(history);
+            }}
             disabled={history.length === 0}
           >
             ⇩ Report Excel

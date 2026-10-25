@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { isOfflineMode } from '@/lib/app-mode';
+import { isAllowedOfflineOrigin } from '@/lib/offline-origin';
 
 const DEFAULT_ORIGIN = 'http://localhost:3020';
 
@@ -21,7 +22,7 @@ export function requireOfflineRequest(request?: Request, requireOrigin = false):
   if (!requireOrigin || !request) return;
 
   const expectedOrigin = process.env.APP_ORIGIN || DEFAULT_ORIGIN;
-  if (request.headers.get('origin') !== expectedOrigin) {
+  if (!isAllowedOfflineOrigin(request.headers.get('origin'), expectedOrigin)) {
     throw new OfflineRequestError('Request origin is not allowed', 403);
   }
 }

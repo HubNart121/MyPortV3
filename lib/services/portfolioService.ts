@@ -19,7 +19,7 @@ import type {
 } from '../types';
 import { normalizeStockCountry, stockIdentityKey } from '../stock-country';
 
-type StockBundle = Stock & {
+export type StockBundle = Stock & {
   buy_rounds: BuyRound[];
   realized_trades: RealizedTrade[];
   dividend_payments: DividendPayment[];
@@ -198,7 +198,7 @@ export async function createStock(
 }
 
 export async function updateStock(id: string, data: Partial<Stock>): Promise<void> {
-  const before = await fetchStock(id).catch(() => null);
+  const before = await fetchActivityStock(id).catch(() => null);
   const normalizedData = data.country === undefined
     ? data
     : { ...data, country: normalizeStockCountry(data.country) };
@@ -242,7 +242,7 @@ async function deleteFirebaseCollection(stockId: string, name: ChildCollection) 
 }
 
 export async function deleteStock(id: string): Promise<void> {
-  const before = await fetchStock(id).catch(() => null);
+  const before = await fetchActivityStock(id).catch(() => null);
   if (!isFirebaseConfigured) {
     const supabase = getSupabase();
     const { error } = await supabase.from('stocks').delete().eq('id', id);
@@ -315,6 +315,8 @@ export async function addStockChild<T extends { id?: string; stock_id?: string }
   name: ChildCollection,
   data: Omit<T, 'id' | 'stock_id' | 'created_at'>,
 ): Promise<string> {
+  // Read the activity label alongside the write instead of after it.
+  const stockLabel = fetchActivityStock(stockId).catch(() => null);
   if (!isFirebaseConfigured) {
     const supabase = getSupabase();
     const { data: inserted, error } = await supabase
@@ -324,7 +326,7 @@ export async function addStockChild<T extends { id?: string; stock_id?: string }
       .single();
     if (error) throw error;
     await waitForBestEffort(async () => {
-      const stock = await fetchActivityStock(stockId).catch(() => null);
+      const stock = await stockLabel;
       await recordActivityLog({
         action: 'create',
         category: CHILD_ACTIVITY_CATEGORY[name],
@@ -343,7 +345,7 @@ export async function addStockChild<T extends { id?: string; stock_id?: string }
     created_at: new Date().toISOString(),
   });
   await waitForBestEffort(async () => {
-    const stock = await fetchActivityStock(stockId).catch(() => null);
+    const stock = await stockLabel;
     await recordActivityLog({
       action: 'create',
       category: CHILD_ACTIVITY_CATEGORY[name],
@@ -361,12 +363,13 @@ export async function updateStockChild(
   id: string,
   data: Record<string, unknown>,
 ): Promise<void> {
+  const stockLabel = fetchActivityStock(stockId).catch(() => null);
   if (!isFirebaseConfigured) {
     const supabase = getSupabase();
     const { error } = await supabase.from(name).update(data).eq('id', id);
     if (error) throw error;
     await waitForBestEffort(async () => {
-      const stock = await fetchActivityStock(stockId).catch(() => null);
+      const stock = await stockLabel;
       await recordActivityLog({
         action: 'update',
         category: CHILD_ACTIVITY_CATEGORY[name],
@@ -379,7 +382,7 @@ export async function updateStockChild(
   }
   await setDoc(doc(childCollection(stockId, name), id), data, { merge: true });
   await waitForBestEffort(async () => {
-    const stock = await fetchActivityStock(stockId).catch(() => null);
+    const stock = await stockLabel;
     await recordActivityLog({
       action: 'update',
       category: CHILD_ACTIVITY_CATEGORY[name],
@@ -395,12 +398,13 @@ export async function deleteStockChild(
   name: ChildCollection,
   id: string,
 ): Promise<void> {
+  const stockLabel = fetchActivityStock(stockId).catch(() => null);
   if (!isFirebaseConfigured) {
     const supabase = getSupabase();
     const { error } = await supabase.from(name).delete().eq('id', id);
     if (error) throw error;
     await waitForBestEffort(async () => {
-      const stock = await fetchActivityStock(stockId).catch(() => null);
+      const stock = await stockLabel;
       await recordActivityLog({
         action: 'delete',
         category: CHILD_ACTIVITY_CATEGORY[name],
@@ -413,7 +417,7 @@ export async function deleteStockChild(
   }
   await deleteDoc(doc(childCollection(stockId, name), id));
   await waitForBestEffort(async () => {
-    const stock = await fetchActivityStock(stockId).catch(() => null);
+    const stock = await stockLabel;
     await recordActivityLog({
       action: 'delete',
       category: CHILD_ACTIVITY_CATEGORY[name],
@@ -438,8 +442,8 @@ export async function fetchAllTrades() {
   );
 }
 
-export async function fetchAllDividends() {
-  const stocks = await fetchPortfolio();
+// Selectors over the cached ['portfolio'] query, so other pages reuse that request.
+export function selectAllDividends(stocks: StockBundle[]) {
   return stocks.flatMap((stock) =>
     stock.dividend_payments.map((payment) => ({
       ...payment,
@@ -452,8 +456,7 @@ export async function fetchAllDividends() {
   );
 }
 
-export async function fetchGlobalHistory() {
-  const stocks = await fetchPortfolio();
+export function selectGlobalHistory(stocks: StockBundle[]) {
   return {
     buys: stocks.flatMap((stock) =>
       stock.buy_rounds.map((round) => ({ ...round, stocks: stock })),

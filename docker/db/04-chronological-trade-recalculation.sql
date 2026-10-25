@@ -43,8 +43,12 @@ BEGIN
     ) events
     ORDER BY event_date, event_order, created_at, event_id
   LOOP
-    IF event_row.shares <= 0 OR event_row.price <= 0 THEN
-      RAISE EXCEPTION 'จำนวนหุ้นและราคาต้องมากกว่า 0';
+    -- Backup JSON v4-v7 permits zero-value legacy events (for example,
+    -- complimentary shares imported from Excel). New entries are still
+    -- constrained by the application forms, while negative values remain
+    -- invalid at the database calculation layer.
+    IF event_row.shares < 0 OR event_row.price < 0 THEN
+      RAISE EXCEPTION 'จำนวนหุ้นและราคาต้องไม่ติดลบ';
     END IF;
 
     IF event_row.event_type = 'BUY' THEN

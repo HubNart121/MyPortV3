@@ -189,5 +189,5 @@ CREATE POLICY "Enable all access for dividend_payments" ON dividend_payments
 
 CREATE INDEX IF NOT EXISTS idx_dividend_payments_stock_id ON dividend_payments(stock_id);
 
--- 12. Align Local/Docker with complete Backup JSON v5.
+-- 12. Align Local/Docker with the current Backup JSON schema.
 \ir 07-backup-schema-parity.sql

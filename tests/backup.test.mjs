@@ -119,6 +119,19 @@ test('preserves the annual expected dividend in a current backup', () => {
   assert.equal(completed.stocks[0].country, 'USA');
 });
 
+test('strips database-only fields before creating the Backup v7 checksum', () => {
+  const source = legacyBackup();
+  source.stocks[0].database_only = 'ignore-me';
+  source.stocks[0].buy_rounds[0].database_only = 'ignore-me-too';
+
+  const completed = completeBackupData(source);
+  const parsed = backupDataSchema.parse(completed);
+
+  assert.equal('database_only' in completed.stocks[0], false);
+  assert.equal('database_only' in completed.stocks[0].buy_rounds[0], false);
+  assert.equal(parsed.manifest.content_checksum, getBackupContentChecksum(parsed));
+});
+
 function completeCurrentBackup() {
   const backup = legacyBackup();
   Object.assign(backup.stocks[0], {

@@ -13,6 +13,7 @@ import {
   findDuplicateStock,
   updateStock,
   updateStockChild,
+  type StockBundle,
 } from '@/lib/services/portfolioService';
 import { calcStats, formatCurrency, formatNumber, formatThaiDate, resolveAutomaticStockStatus } from '@/lib/calculations';
 import type { Stock, BuyRound, RealizedTrade, DividendPayment } from '@/lib/types';
@@ -46,9 +47,12 @@ export default function StockDetailPage({ params }: PageProps) {
   const [editingSell, setEditingSell] = useState<RealizedTrade | null>(null);
   const [selling, setSelling] = useState(false);
 
+  // Opening a stock from the dashboard or portfolio list reuses the cached portfolio.
   const { data: raw, isLoading, error } = useQuery({
     queryKey: ['stock', id],
     queryFn: () => fetchStock(id),
+    initialData: () => queryClient.getQueryData<StockBundle[]>(['portfolio'])?.find((stock) => stock.id === id),
+    initialDataUpdatedAt: () => queryClient.getQueryState(['portfolio'])?.dataUpdatedAt,
   });
 
   const { data: existingOptions } = useQuery({
@@ -101,7 +105,6 @@ export default function StockDetailPage({ params }: PageProps) {
     toast.show('บันทึกรอบซื้อสำเร็จ', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    queryClient.invalidateQueries({ queryKey: ['global-history'] });
   };
 
   const handleDeleteRound = async (roundId: string) => {
@@ -109,7 +112,6 @@ export default function StockDetailPage({ params }: PageProps) {
     toast.show('ลบรอบซื้อแล้ว', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    queryClient.invalidateQueries({ queryKey: ['global-history'] });
   };
 
   const handleEditRound = async (roundId: string, data: BuyRoundFormData) => {
@@ -124,7 +126,6 @@ export default function StockDetailPage({ params }: PageProps) {
     toast.show('แก้ไขรอบซื้อสำเร็จ', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    queryClient.invalidateQueries({ queryKey: ['global-history'] });
   };
 
   const handleAddDividend = async (data: DividendPaymentFormData) => {
@@ -142,7 +143,6 @@ export default function StockDetailPage({ params }: PageProps) {
     toast.show('บันทึกรับเงินปันผลสำเร็จ', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    queryClient.invalidateQueries({ queryKey: ['all-dividends'] });
     queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
   };
 
@@ -163,7 +163,6 @@ export default function StockDetailPage({ params }: PageProps) {
     toast.show('แก้ไขรายการปันผลสำเร็จ', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    queryClient.invalidateQueries({ queryKey: ['all-dividends'] });
     queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
   };
 
@@ -174,7 +173,6 @@ export default function StockDetailPage({ params }: PageProps) {
     toast.show('ลบรายการเงินปันผลแล้ว', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    queryClient.invalidateQueries({ queryKey: ['all-dividends'] });
     queryClient.invalidateQueries({ queryKey: ['bank-accounts'] });
   };
 
@@ -195,8 +193,6 @@ export default function StockDetailPage({ params }: PageProps) {
       setIsSelling(false);
       queryClient.invalidateQueries({ queryKey: ['stock', id] });
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-      queryClient.invalidateQueries({ queryKey: ['all-trades'] });
-      queryClient.invalidateQueries({ queryKey: ['global-history'] });
     } catch (error) {
       toast.show(error instanceof Error ? error.message : 'ดำเนินการไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ', 'error');
     } finally {
@@ -221,8 +217,6 @@ export default function StockDetailPage({ params }: PageProps) {
       setEditingSell(null);
       queryClient.invalidateQueries({ queryKey: ['stock', id] });
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-      queryClient.invalidateQueries({ queryKey: ['all-trades'] });
-      queryClient.invalidateQueries({ queryKey: ['global-history'] });
     } catch (error) {
       toast.show(error instanceof Error ? error.message : 'ดำเนินการไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ', 'error');
     } finally {
@@ -236,8 +230,6 @@ export default function StockDetailPage({ params }: PageProps) {
     toast.show('ลบรายการขายแล้ว', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-    queryClient.invalidateQueries({ queryKey: ['all-trades'] });
-    queryClient.invalidateQueries({ queryKey: ['global-history'] });
   };
 
   const handleDeleteStock = async () => {
@@ -246,9 +238,6 @@ export default function StockDetailPage({ params }: PageProps) {
     try {
       await deleteStock(id);
       queryClient.invalidateQueries({ queryKey: ['portfolio'] });
-      queryClient.invalidateQueries({ queryKey: ['all-trades'] });
-      queryClient.invalidateQueries({ queryKey: ['all-dividends'] });
-      queryClient.invalidateQueries({ queryKey: ['global-history'] });
       router.push('/');
     } catch (error) {
       toast.show(error instanceof Error ? error.message : 'ดำเนินการไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อ', 'error');
