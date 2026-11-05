@@ -11,6 +11,7 @@ import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from '@modelconte
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
 import { createOAuthProvider, googleLogin, RATE_LIMIT } from './oauth.js';
 import { createStore } from './store.js';
+import { createAccessLog } from './access-log.js';
 import { buildMcpServer } from './tools.js';
 
 const list = v => String(v || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
@@ -44,8 +45,10 @@ export function createApp({ db, auth, config, google }) {
   app.set('trust proxy', 1);                       // อยู่หลัง Firebase Hosting / Google front end (ใช้กับ rate limit)
   app.disable('x-powered-by');
 
+  const accessLog = createAccessLog(db);
+  const clientNames = new Map();   // client_id -> ชื่อแอป (อ่าน mcpClients ครั้งเดียวต่อ instance)
   const { provider, routes } = createOAuthProvider({
-    db, config, google, resolveUid: async email => (await auth.getUserByEmail(email)).uid
+    db, config, google, accessLog, resolveUid: async email => (await auth.getUserByEmail(email)).uid
   });
   const store = createStore(db);
   const mcpUrl = new URL('/mcp', config.publicUrl);
@@ -63,7 +66,20 @@ export function createApp({ db, auth, config, google }) {
     express.json({ limit: '1mb' }),
     async (req, res) => {
       // stateless: สร้าง server ใหม่ทุกคำขอ ขยายหลาย instance ได้โดยไม่ต้องจำ session
-      const server = buildMcpServer({ store, uid: req.auth.extra.uid, config });
+      const { uid, email } = req.auth.extra;
+      const calls = (Array.isArray(req.body) ? req.body : [req.body]).filter(m => m?.method === 'tools/call');
+      if (calls.length) {
+        const clientId = req.auth.clientId;
+        if (!clientNames.has(clientId)) {
+          const client = await provider.clientsStore.getClient(clientId).catch(() => undefined);
+          clientNames.set(clientId, client?.client_name || 'MCP client');
+        }
+        await Promise.all(calls.map(m => accessLog.toolCall({
+          uid, email, ip: req.ip, clientId, clientName: clientNames.get(clientId),
+          tool: String(m.params?.name || 'unknown'), args: m.params?.arguments
+        })));
+      }
+      const server = buildMcpServer({ store, uid, config });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on('close', () => { transport.close(); server.close(); });
       try {

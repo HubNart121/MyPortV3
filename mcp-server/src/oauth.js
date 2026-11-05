@@ -46,7 +46,7 @@ export function googleLogin({ clientId, clientSecret, redirectUri }) {
   };
 }
 
-export function createOAuthProvider({ db, config, google, resolveUid }) {
+export function createOAuthProvider({ db, config, google, resolveUid, accessLog }) {
   const col = name => db.collection(name);
   const isAllowed = email => config.allowedEmails.includes(String(email || '').toLowerCase());
   const mcpUrl = new URL('/mcp', config.publicUrl).href;
@@ -134,6 +134,7 @@ export function createOAuthProvider({ db, config, google, resolveUid }) {
       const d = await take(col('mcpTokens').doc(sha(refreshToken)));    // หมุน refresh token ทุกครั้ง
       if (!alive(d) || d.kind !== 'refresh' || d.clientId !== client.client_id) throw new InvalidGrantError('Invalid or expired refresh token');
       if (!isAllowed(d.email)) throw new InvalidGrantError('Account is no longer allowed');
+      if (await accessLog.isSuspended(d.uid)) throw new InvalidGrantError('MCP access is suspended for this account');
       checkResource(resource);
       return issueTokens(d);
     },
@@ -143,6 +144,7 @@ export function createOAuthProvider({ db, config, google, resolveUid }) {
       const d = s.data();
       if (!alive(d) || d.kind !== 'access') throw new InvalidTokenError('Invalid or expired access token');
       if (!isAllowed(d.email)) throw new InvalidTokenError('Account is no longer allowed');
+      if (await accessLog.isSuspended(d.uid)) throw new InvalidTokenError('MCP access is suspended for this account');
       return {
         token, clientId: d.clientId, scopes: d.scopes || [], expiresAt: Math.floor(d.expiresAt.toMillis() / 1000),
         resource: d.resource ? new URL(d.resource) : undefined, extra: { uid: d.uid, email: d.email }
@@ -184,11 +186,20 @@ export function createOAuthProvider({ db, config, google, resolveUid }) {
     let who;
     try { who = await google.exchange(String(req.query.code), d.googleVerifier); }
     catch (e) { console.error('google exchange failed', e?.message); return deny('Google sign-in failed'); }
-    if (!who.emailVerified || !isAllowed(who.email)) return deny('This Google account is not allowed to use My Port');
+    const email = who.email.toLowerCase(), ip = req.ip, clientName = d.clientName;
+    if (!who.emailVerified || !isAllowed(who.email)) {
+      await accessLog.denied({ email, ip, clientName, reason: 'account_not_allowed' });
+      return deny('This Google account is not allowed to use My Port');
+    }
 
     let uid;
-    try { uid = await resolveUid(who.email.toLowerCase()); }
+    try { uid = await resolveUid(email); }
     catch { return deny('Sign in to the My Port web app once with this account first'); }
+    if (await accessLog.isSuspended(uid)) {
+      await accessLog.denied({ email, ip, clientName, reason: 'mcp_suspended' });
+      return deny('MCP access is suspended. Turn it back on in My Port > Backup / Restore');
+    }
+    await accessLog.connected({ uid, email, ip, clientId: d.clientId, clientName });
 
     const code = rand();
     await col('mcpCodes').doc(sha(code)).set({

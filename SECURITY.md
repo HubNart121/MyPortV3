@@ -21,22 +21,33 @@ The production security boundary for Backup Export and JSON Restore is:
    larger than 5 MB, and a schema-valid snapshot. Before mutation, the server
    stores a recovery snapshot in an admin-only Firestore namespace. It then
    verifies all seven category counts and rolls back automatically on failure.
+8. Access log (Backup / Restore page): web sessions, web/MCP access events and
+   denied sign-ins are stored in the admin-only `accessLogs/{uid}` namespace
+   (denied attempts from unknown accounts in `accessLogs/_denied`) for 90 days.
+   The browser reads and changes them only through `/api/access`. Signing out
+   every device revokes the Firebase refresh tokens; suspending MCP deletes all
+   `mcpTokens` of the account and the MCP server refuses new tokens until it is
+   turned back on.
 
 ## Main files
 
 ```text
 app/
   api/
+    access/route.ts
     backup/route.ts
     restore/route.ts
   backup/page.tsx
   login/page.tsx
 components/
+  AccessLogPanel.tsx
+  AccessSessionTracker.tsx
   AuthProvider.tsx
   BackupExport.tsx
   JsonRestore.tsx
-  PortfolioClearPanel.tsx
 lib/security/
+  access-log-admin.ts
+  access-log-types.ts
   api-response.ts
   authorization.ts
   backup-schema.ts

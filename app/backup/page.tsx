@@ -3,9 +3,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { BackupExport } from '@/components/BackupExport';
 import { JsonRestore } from '@/components/JsonRestore';
-import { PortfolioClearPanel } from '@/components/PortfolioClearPanel';
+import { AccessLogPanel } from '@/components/AccessLogPanel';
 import { ToastContainer } from '@/components/Toast';
 import { isOfflineMode } from '@/lib/app-mode';
+import { isFirebaseConfigured } from '@/lib/firebase';
 
 export default function BackupPage() {
   const queryClient = useQueryClient();
@@ -28,7 +29,7 @@ export default function BackupPage() {
         <div className="backup-page-stack">
           <BackupExport />
           <JsonRestore onRestoreComplete={refreshAppData} />
-          <PortfolioClearPanel onClearComplete={refreshAppData} />
+          {isFirebaseConfigured && <AccessLogPanel />}
         </div>
       </div>
       <ToastContainer />

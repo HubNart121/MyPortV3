@@ -3,6 +3,7 @@ import './globals.css';
 import { Providers } from './providers';
 import { SidebarManager } from '@/components/Sidebar';
 import { AuthGuard } from '@/components/AuthGuard';
+import { AccessSessionTracker } from '@/components/AccessSessionTracker';
 
 import { AuthProvider } from '@/components/AuthProvider';
 
@@ -17,6 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-outfit">
         <AuthProvider>
           <Providers>
+            <AccessSessionTracker />
             <AuthGuard>
               <div className="app-layout">
                 <SidebarManager />

@@ -272,33 +272,6 @@ export async function deleteStock(id: string): Promise<void> {
   });
 }
 
-export async function clearPortfolio(): Promise<number> {
-  const stocks = await fetchPortfolio();
-  let deletedCount = 0;
-
-  try {
-    for (const stock of stocks) {
-      await deleteStock(stock.id);
-      deletedCount += 1;
-    }
-  } catch (caught: unknown) {
-    const detail = caught instanceof Error ? caught.message : 'Unknown error';
-    throw new Error(
-      `ลบสำเร็จ ${deletedCount} จาก ${stocks.length} หุ้น ก่อนเกิดข้อผิดพลาด: ${detail}`,
-    );
-  }
-
-  await recordActivityLog({
-    action: 'clear',
-    category: 'stock',
-    target_label: 'Portfolio',
-    summary: `ล้างข้อมูลซื้อขายหุ้นทั้งหมด ${deletedCount} หุ้น`,
-    metadata: { count: deletedCount, source: 'portfolio_clear' },
-  });
-
-  return deletedCount;
-}
-
 // Activity labels only need the stock header, not every buy/sell/dividend record.
 async function fetchActivityStock(stockId: string): Promise<{ symbol?: string } | null> {
   if (isFirebaseConfigured) {

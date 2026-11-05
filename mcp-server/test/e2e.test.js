@@ -245,3 +245,34 @@ test('refresh tokens rotate', { skip }, async () => {
   assert.notEqual(t2.access_token, tokens.access_token);
   assert.equal((await token({ grant_type: 'refresh_token', refresh_token: tokens.refresh_token })).status, 400, 'old refresh token is gone');
 });
+
+test('access log records connections, tool calls and denials; suspension blocks MCP', { skip }, async () => {
+  const fresh = await login('b');
+  const { call } = await connect(fresh.access_token);
+  await call('list_stocks', { port: 'Private' });
+
+  const root = db.collection('accessLogs').doc('u-b');
+  const events = (await root.collection('events').get()).docs.map(d => d.data());
+  assert.ok(events.some(e => e.tool === 'connect' && e.client_name === 'Claude'), 'connection is logged');
+  const toolEvent = events.find(e => e.tool === 'list_stocks' && e.args === JSON.stringify({ port: 'Private' }));
+  assert.ok(toolEvent, 'tool call is logged with its arguments');
+  assert.equal(toolEvent.kind, 'mcp');
+  const state = (await root.get()).data();
+  assert.equal(state.mcp_apps[clientInfo.client_id].name, 'Claude');
+  assert.ok(state.mcp_last_used_at > 0);
+
+  const denied = (await db.collection('accessLogs').doc('_denied').collection('events').get()).docs.map(d => d.data());
+  assert.ok(denied.some(e => e.email === 'someone@gmail.com' && e.status === 'denied'), 'refused account is logged');
+
+  // ระงับ: token เดิมใช้ไม่ได้ refresh ไม่ได้ และล็อกอินใหม่ถูกปฏิเสธ
+  await root.set({ mcp_suspended: true }, { merge: true });
+  const blocked = await fetch(`${base}/mcp`, { method: 'POST', headers: { authorization: 'Bearer ' + fresh.access_token, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
+  assert.equal(blocked.status, 401);
+  assert.equal((await token({ grant_type: 'refresh_token', refresh_token: fresh.refresh_token })).status, 400);
+  const { location } = await authorize('b');
+  assert.equal(location.searchParams.get('error'), 'access_denied');
+  assert.match(location.searchParams.get('error_description'), /suspended/);
+  await root.set({ mcp_suspended: false }, { merge: true });
+  assert.ok((await login('b')).access_token, 'works again after resuming');
+});
