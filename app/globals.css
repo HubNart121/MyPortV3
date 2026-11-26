@@ -1545,3 +1545,52 @@ html, body {
   .access-row { flex-wrap: wrap; }
   .access-row-meta { text-align: left; width: 100%; padding-left: 30px; }
 }
+
+/* Dividend menu */
+.dividend-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.dividend-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dividend-toolbar-inputs { margin-left: auto; }
+.dividend-toolbar-inputs .form-select { width: auto; min-width: 150px; }
+.dividend-toolbar-inputs .form-input { width: 200px; }
+
+.dividend-table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.dividend-table { min-width: 900px; }
+.dividend-table th,
+.dividend-table td { white-space: nowrap; }
+
+.dividend-symbol {
+  font-weight: 700;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.dividend-symbol:hover { color: var(--amber); }
+
+.dividend-total-row td {
+  background: var(--bg-secondary);
+  font-weight: 700;
+  border-top: 1px solid var(--border-bright);
+}
+
+@media (max-width: 768px) {
+  .dividend-toolbar-inputs { margin-left: 0; width: 100%; }
+  .dividend-toolbar-inputs .form-select,
+  .dividend-toolbar-inputs .form-input { flex: 1 1 140px; width: auto; min-width: 0; }
+}
