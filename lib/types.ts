@@ -86,6 +86,8 @@ export interface RealizedTrade {
   avg_cost_at_sell: number;
   profit: number;
   port_type: PortType;
+  note?: string | null;
+  link_url?: string | null;
   created_at: string;
 }
 

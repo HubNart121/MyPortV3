@@ -9,6 +9,7 @@ $riskCategoryMigration = Join-Path $projectRoot '05-add-risk-category.sql'
 $bankAccountsMigration = Join-Path $projectRoot 'docker\db\11-bank-accounts.sql'
 $stockCountryMigration = Join-Path $projectRoot 'docker\db\12-stock-country.sql'
 $platformTradeMigration = Join-Path $projectRoot 'docker\db\13-platform-trade.sql'
+$saleLinkNoteMigration = Join-Path $projectRoot 'docker\db\14-sale-link-note.sql'
 $tradeHistoryMigration = Join-Path $projectRoot 'docker\db\04-chronological-trade-recalculation.sql'
 $restoreMigration = Join-Path $projectRoot 'docker\db\09-offline-restore.sql'
 
@@ -18,6 +19,7 @@ foreach ($migration in @(
   $bankAccountsMigration,
   $stockCountryMigration,
   $platformTradeMigration,
+  $saleLinkNoteMigration,
   $tradeHistoryMigration,
   $restoreMigration
 )) {

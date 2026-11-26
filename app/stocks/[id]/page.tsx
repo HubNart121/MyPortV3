@@ -187,6 +187,8 @@ export default function StockDetailPage({ params }: PageProps) {
         avg_cost_at_sell: data.avg_cost_at_sell,
         profit: data.profit,
         port_type: raw.port_type,
+        link_url: data.link_url?.trim() || null,
+        note: data.note?.trim() || null,
       });
 
       toast.show('บันทึกการขายสำเร็จ', 'success');
@@ -211,6 +213,8 @@ export default function StockDetailPage({ params }: PageProps) {
           sell_fee: data.sell_fee,
           avg_cost_at_sell: data.avg_cost_at_sell,
           profit: data.profit,
+          link_url: data.link_url?.trim() || null,
+          note: data.note?.trim() || null,
         });
 
       toast.show('แก้ไขรายการขายสำเร็จ', 'success');
@@ -583,6 +587,16 @@ export default function StockDetailPage({ params }: PageProps) {
                       <button className="btn btn-ghost" onClick={() => handleDeleteSell(s.id)} aria-label="ลบรายการขาย">✕</button>
                     </div>
                   </div>
+                  {(s.note || s.link_url) && (
+                    <div className="sale-row-extra">
+                      {s.link_url && (
+                        <a href={s.link_url} target="_blank" rel="noopener noreferrer" className="mono sale-row-link">
+                          ↗ เปิดลิงก์
+                        </a>
+                      )}
+                      {s.note && <div className="sale-row-note">{s.note}</div>}
+                    </div>
+                  )}
                 </div>
                 );
               })}

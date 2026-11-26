@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS realized_trades (
 ALTER TABLE realized_trades ADD COLUMN IF NOT EXISTS sell_fee NUMERIC NOT NULL DEFAULT 0;
 ALTER TABLE realized_trades DROP CONSTRAINT IF EXISTS realized_trades_sell_fee_nonnegative;
 ALTER TABLE realized_trades ADD CONSTRAINT realized_trades_sell_fee_nonnegative CHECK (sell_fee >= 0);
+ALTER TABLE realized_trades ADD COLUMN IF NOT EXISTS link_url TEXT;
+ALTER TABLE realized_trades ADD COLUMN IF NOT EXISTS note TEXT;
 
 ALTER TABLE realized_trades ENABLE ROW LEVEL SECURITY;
 

@@ -90,7 +90,7 @@ BEGIN
     LOOP
       INSERT INTO public.realized_trades (
         id, stock_id, sell_date, shares, sell_price, sell_fee,
-        avg_cost_at_sell, profit, port_type, created_at
+        avg_cost_at_sell, profit, port_type, note, link_url, created_at
       ) VALUES (
         gen_random_uuid(), new_stock_id, (child_item->>'sell_date')::DATE,
         (child_item->>'shares')::NUMERIC, (child_item->>'sell_price')::NUMERIC,
@@ -98,6 +98,7 @@ BEGIN
         COALESCE((child_item->>'avg_cost_at_sell')::NUMERIC, 0),
         COALESCE((child_item->>'profit')::NUMERIC, 0),
         COALESCE(NULLIF(child_item->>'port_type', ''), stock_item->>'port_type'),
+        NULLIF(child_item->>'note', ''), NULLIF(child_item->>'link_url', ''),
         COALESCE(NULLIF(child_item->>'created_at', '')::TIMESTAMPTZ, NOW())
       );
     END LOOP;

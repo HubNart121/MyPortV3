@@ -34,7 +34,8 @@ Volume ที่มีอยู่แล้วต้องใช้ migration �
 1. `docker/db/11-bank-accounts.sql`
 2. `docker/db/12-stock-country.sql`
 3. `docker/db/13-platform-trade.sql`
-4. `docker/db/09-offline-restore.sql`
+4. `docker/db/14-sale-link-note.sql`
+5. `docker/db/09-offline-restore.sql`
 
 Docker init scripts จะไม่รันซ้ำเองกับ volume เดิม ฟังก์ชันฐานข้อมูลยังใช้ชื่อ `restore_backup_v5(JSONB)` เพื่อคง compatibility ของ API แต่รองรับ payload v7 เพราะ API ตรวจ schema และ checksum ก่อนเรียกฟังก์ชัน
 

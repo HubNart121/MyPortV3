@@ -33,6 +33,10 @@ const realizedTradeSchema = z.object({
   avg_cost_at_sell: positiveOrZero,
   profit: z.number().finite(),
   port_type: shortText,
+  // Optional rather than default(null): older v7 files lack these keys, and adding
+  // them during parsing would change the content checksum those files were saved with.
+  note: nullableText.optional(),
+  link_url: nullableText.optional(),
   created_at: z.string().max(64),
 });
 

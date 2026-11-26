@@ -170,6 +170,8 @@ export function completeBackupData(backup: BackupData): BackupData {
         avg_cost_at_sell: Number(trade.avg_cost_at_sell),
         profit: Number(trade.profit),
         port_type: trade.port_type || stock.port_type,
+        note: trade.note ?? null,
+        link_url: trade.link_url ?? null,
         created_at: trade.created_at,
       })),
       dividend_payments: (stock.dividend_payments ?? []).map((payment) => ({

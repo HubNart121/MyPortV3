@@ -14,6 +14,10 @@ const schema = z.object({
   shares: z.number().min(0.0001, 'ต้องขายมากกว่า 0 หุ้น'),
   sell_price: z.number().min(0.0001, 'ระบุราคาขาย'),
   sell_fee: z.number().min(0, 'ค่าธรรมเนียมต้องไม่ติดลบ'),
+  link_url: z.string().trim().max(2000, 'Link ต้องไม่เกิน 2,000 ตัวอักษร')
+    .refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), 'Link ต้องขึ้นต้นด้วย http:// หรือ https://')
+    .optional(),
+  note: z.string().trim().max(10000, 'Note ต้องไม่เกิน 10,000 ตัวอักษร').optional(),
 });
 
 export type SellFormData = z.infer<typeof schema>;
@@ -37,6 +41,8 @@ export function SellModal({ symbol, totalShares, rounds, sells, initialData, onC
       shares: initialData?.shares ?? totalShares,
       sell_price: initialData?.sell_price ?? 0,
       sell_fee: initialData?.sell_fee ?? 0,
+      link_url: initialData?.link_url ?? '',
+      note: initialData?.note ?? '',
     },
   });
 
@@ -164,6 +170,29 @@ export function SellModal({ symbol, totalShares, rounds, sells, initialData, onC
                 ระบบจะหักค่าธรรมเนียมออกจากยอดขายก่อนคำนวณกำไรสุทธิ
               </div>
               {errors.sell_fee && <div className="form-error">{errors.sell_fee.message}</div>}
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Link</label>
+              <input
+                type="url"
+                className="form-input mono"
+                placeholder="https://..."
+                {...register('link_url')}
+              />
+              {errors.link_url && <div className="form-error">{errors.link_url.message}</div>}
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Note</label>
+              <textarea
+                className="form-input"
+                rows={4}
+                placeholder="เช่น เหตุผลที่ขาย หรือข้อมูลสำคัญของรายการนี้"
+                style={{ resize: 'vertical' }}
+                {...register('note')}
+              />
+              {errors.note && <div className="form-error">{errors.note.message}</div>}
             </div>
 
             <div style={{ marginTop: '8px', padding: '12px', background: profit >= 0 ? 'rgba(39,174,96,0.08)' : 'rgba(224,58,58,0.08)', border: `1px solid ${profit >= 0 ? 'var(--green-dim)' : 'var(--red-dim)'}`, borderRadius: '2px' }}>

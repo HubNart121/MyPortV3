@@ -312,3 +312,28 @@ test('platform trade survives backup validation for defaults and custom platform
   }
   assert.equal(backupDataSchema.parse(completeBackupData(legacyBackup())).stocks[0].platform_trade, null);
 });
+
+test('sale link and note survive backup round trip and older v7 files still validate', () => {
+  const backup = completeCurrentBackup();
+  Object.assign(backup.stocks[0].realized_trades[0], {
+    link_url: 'https://example.com/sell-confirmation',
+    note: 'Took profit\nbefore the XD date',
+  });
+  backup.manifest = createBackupManifest(backup);
+
+  const parsed = backupDataSchema.parse(backup);
+  assert.equal(parsed.stocks[0].realized_trades[0].link_url, 'https://example.com/sell-confirmation');
+  assert.equal(parsed.stocks[0].realized_trades[0].note, 'Took profit\nbefore the XD date');
+  assert.equal(getBackupContentSignature(completeBackupData(parsed)), getBackupContentSignature(backup));
+
+  // A v7 file exported before sales had link/note: keys absent, checksum computed without them.
+  const older = completeCurrentBackup();
+  delete older.stocks[0].realized_trades[0].link_url;
+  delete older.stocks[0].realized_trades[0].note;
+  older.manifest = createBackupManifest(older);
+  const olderParsed = backupDataSchema.safeParse(older);
+  assert.equal(olderParsed.success, true);
+  const restored = completeBackupData(olderParsed.data);
+  assert.equal(restored.stocks[0].realized_trades[0].link_url, null);
+  assert.equal(restored.stocks[0].realized_trades[0].note, null);
+});

@@ -22,6 +22,7 @@ services:
       - ./docker/db/11-bank-accounts.sql:/docker-entrypoint-initdb.d/11-bank-accounts.sql:ro
       - ./docker/db/12-stock-country.sql:/docker-entrypoint-initdb.d/12-stock-country.sql:ro
       - ./docker/db/13-platform-trade.sql:/docker-entrypoint-initdb.d/13-platform-trade.sql:ro
+      - ./docker/db/14-sale-link-note.sql:/docker-entrypoint-initdb.d/14-sale-link-note.sql:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
