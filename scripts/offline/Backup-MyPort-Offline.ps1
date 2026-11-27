@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
   [string]$Destination = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'MyPort-Offline-Backups')
 )

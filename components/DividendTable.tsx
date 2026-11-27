@@ -13,6 +13,9 @@ export interface DividendPaymentFormData {
   tax_pct: number;
 }
 
+// Tax outside 0-100% stores a negative tax or net amount, which Backup rejects.
+const validTaxPct = (value: number) => Number.isFinite(value) && value >= 0 && value <= 100;
+
 interface DividendTableProps {
   dividends: DividendPayment[];
   currentShares: number;
@@ -56,6 +59,10 @@ export function DividendTable({
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!divPerShare || Number(divPerShare) <= 0 || sharesHeld <= 0) return;
+    if (!validTaxPct(taxPct)) {
+      toast.show('ภาษีหัก ณ ที่จ่ายต้องอยู่ระหว่าง 0-100%', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await onAdd({
@@ -84,6 +91,10 @@ export function DividendTable({
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem || !editDivPerShare || Number(editDivPerShare) <= 0 || editSharesHeld <= 0) return;
+    if (!validTaxPct(editTaxPct)) {
+      toast.show('ภาษีหัก ณ ที่จ่ายต้องอยู่ระหว่าง 0-100%', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await onEdit(editingItem.id, {
@@ -197,6 +208,8 @@ export function DividendTable({
                 <input
                   type="number"
                   step="0.1"
+                  min="0"
+                  max="100"
                   className="form-input mono"
                   required
                   value={taxPct}
@@ -303,6 +316,8 @@ export function DividendTable({
                     <input
                       type="number"
                       step="0.1"
+                      min="0"
+                      max="100"
                       className="form-input mono"
                       required
                       value={editTaxPct}

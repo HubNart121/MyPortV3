@@ -13,7 +13,8 @@ import { auth, db, isFirebaseConfigured } from '../firebase';
 import { getSupabase } from '../supabase';
 import type { CashTransaction } from '../types';
 import { recordActivityLog } from './activityLogService';
-import { applyBankAccountMovement } from './bankAccountService';
+import { applyBankAccountMovements, checkBankAccountMovements } from './bankAccountService';
+import { cashTransactionMovement } from '../bankAccountMovements';
 
 const COLLECTION_NAME = 'cash_transactions';
 
@@ -50,9 +51,11 @@ export async function fetchCashTransactions(): Promise<CashTransaction[]> {
 export async function addCashTransaction(input: CashTransactionInput): Promise<void> {
   const now = new Date().toISOString();
   const payload = { ...input, amount: Number(input.amount), created_at: now, updated_at: now };
+  const movements = [cashTransactionMovement(payload)];
+  await checkBankAccountMovements(movements);
   if (isFirebaseConfigured && db) {
     const ref = await addDoc(transactionCollection(), payload);
-    await applyBankAccountMovement(input.port_type as 'Business' | 'Private', input.type === 'deposit' ? -payload.amount : payload.amount);
+    await applyBankAccountMovements(movements);
     await recordActivityLog({
       action: 'create',
       category: 'cash',
@@ -65,7 +68,7 @@ export async function addCashTransaction(input: CashTransactionInput): Promise<v
   const supabase = getSupabase();
   const { data, error } = await supabase.from(COLLECTION_NAME).insert(payload).select('id').single();
   if (error) throw error;
-  await applyBankAccountMovement(input.port_type as 'Business' | 'Private', input.type === 'deposit' ? -payload.amount : payload.amount);
+  await applyBankAccountMovements(movements);
   await recordActivityLog({
     action: 'create',
     category: 'cash',
@@ -78,6 +81,8 @@ export async function addCashTransaction(input: CashTransactionInput): Promise<v
 export async function importCashTransactions(inputs: CashTransactionInput[]): Promise<number> {
   if (inputs.length === 0) return 0;
   const now = new Date().toISOString();
+  const movements = inputs.map((input) => cashTransactionMovement(input));
+  await checkBankAccountMovements(movements);
   if (isFirebaseConfigured && db) {
     for (let start = 0; start < inputs.length; start += 400) {
       const batch = writeBatch(db);
@@ -92,9 +97,7 @@ export async function importCashTransactions(inputs: CashTransactionInput[]): Pr
       });
       await batch.commit();
     }
-    for (const input of inputs) {
-      await applyBankAccountMovement(input.port_type as 'Business' | 'Private', input.type === 'deposit' ? -Number(input.amount) : Number(input.amount));
-    }
+    await applyBankAccountMovements(movements);
     await recordActivityLog({
       action: 'import',
       category: 'cash',
@@ -112,9 +115,7 @@ export async function importCashTransactions(inputs: CashTransactionInput[]): Pr
     updated_at: now,
   })));
   if (error) throw error;
-  for (const input of inputs) {
-    await applyBankAccountMovement(input.port_type as 'Business' | 'Private', input.type === 'deposit' ? -Number(input.amount) : Number(input.amount));
-  }
+  await applyBankAccountMovements(movements);
   await recordActivityLog({
     action: 'import',
     category: 'cash',
@@ -128,10 +129,15 @@ export async function importCashTransactions(inputs: CashTransactionInput[]): Pr
 export async function updateCashTransaction(id: string, input: CashTransactionInput): Promise<void> {
   const previous = (await fetchCashTransactions()).find((item) => item.id === id);
   const payload = { ...input, amount: Number(input.amount), updated_at: new Date().toISOString() };
+  // Net the reversal and the new amount so an edit is judged by its final balance.
+  const movements = [
+    ...(previous ? [cashTransactionMovement(previous, true)] : []),
+    cashTransactionMovement(payload),
+  ];
+  await checkBankAccountMovements(movements);
   if (isFirebaseConfigured && db) {
     await updateDoc(doc(transactionCollection(), id), payload);
-    if (previous) await applyBankAccountMovement(previous.port_type as 'Business' | 'Private', previous.type === 'deposit' ? Number(previous.amount) : -Number(previous.amount));
-    await applyBankAccountMovement(input.port_type as 'Business' | 'Private', input.type === 'deposit' ? -payload.amount : payload.amount);
+    await applyBankAccountMovements(movements);
     await recordActivityLog({
       action: 'update',
       category: 'cash',
@@ -144,8 +150,7 @@ export async function updateCashTransaction(id: string, input: CashTransactionIn
   const supabase = getSupabase();
   const { error } = await supabase.from(COLLECTION_NAME).update(payload).eq('id', id);
   if (error) throw error;
-  if (previous) await applyBankAccountMovement(previous.port_type as 'Business' | 'Private', previous.type === 'deposit' ? Number(previous.amount) : -Number(previous.amount));
-  await applyBankAccountMovement(input.port_type as 'Business' | 'Private', input.type === 'deposit' ? -payload.amount : payload.amount);
+  await applyBankAccountMovements(movements);
   await recordActivityLog({
     action: 'update',
     category: 'cash',
@@ -157,9 +162,11 @@ export async function updateCashTransaction(id: string, input: CashTransactionIn
 
 export async function deleteCashTransaction(id: string): Promise<void> {
   const previous = (await fetchCashTransactions()).find((item) => item.id === id);
+  const movements = previous ? [cashTransactionMovement(previous, true)] : [];
+  await checkBankAccountMovements(movements);
   if (isFirebaseConfigured && db) {
     await deleteDoc(doc(transactionCollection(), id));
-    if (previous) await applyBankAccountMovement(previous.port_type as 'Business' | 'Private', previous.type === 'deposit' ? Number(previous.amount) : -Number(previous.amount));
+    await applyBankAccountMovements(movements);
     await recordActivityLog({
       action: 'delete',
       category: 'cash',
@@ -172,7 +179,7 @@ export async function deleteCashTransaction(id: string): Promise<void> {
   const supabase = getSupabase();
   const { error } = await supabase.from(COLLECTION_NAME).delete().eq('id', id);
   if (error) throw error;
-  if (previous) await applyBankAccountMovement(previous.port_type as 'Business' | 'Private', previous.type === 'deposit' ? Number(previous.amount) : -Number(previous.amount));
+  await applyBankAccountMovements(movements);
   await recordActivityLog({
     action: 'delete',
     category: 'cash',
@@ -185,15 +192,14 @@ export async function deleteCashTransaction(id: string): Promise<void> {
 export async function clearCashTransactions(): Promise<number> {
   if (isFirebaseConfigured && db) {
     const snapshot = await getDocs(transactionCollection());
+    const movements = snapshot.docs.map((item) => cashTransactionMovement(item.data() as CashTransaction, true));
+    await checkBankAccountMovements(movements);
     for (let start = 0; start < snapshot.docs.length; start += 400) {
       const batch = writeBatch(db);
       snapshot.docs.slice(start, start + 400).forEach((item) => batch.delete(item.ref));
       await batch.commit();
     }
-    for (const item of snapshot.docs) {
-      const transaction = item.data() as CashTransaction;
-      await applyBankAccountMovement(transaction.port_type as 'Business' | 'Private', transaction.type === 'deposit' ? Number(transaction.amount) : -Number(transaction.amount));
-    }
+    await applyBankAccountMovements(movements);
     await recordActivityLog({
       action: 'clear',
       category: 'cash',
@@ -204,6 +210,9 @@ export async function clearCashTransactions(): Promise<number> {
     return snapshot.size;
   }
 
+  await checkBankAccountMovements(
+    (await fetchCashTransactions()).map((transaction) => cashTransactionMovement(transaction, true)),
+  );
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from(COLLECTION_NAME)
@@ -211,10 +220,9 @@ export async function clearCashTransactions(): Promise<number> {
     .not('id', 'is', null)
     .select('*');
   if (error) throw error;
-  for (const item of data ?? []) {
-    const transaction = item as CashTransaction;
-    await applyBankAccountMovement(transaction.port_type as 'Business' | 'Private', transaction.type === 'deposit' ? Number(transaction.amount) : -Number(transaction.amount));
-  }
+  await applyBankAccountMovements(
+    ((data ?? []) as CashTransaction[]).map((transaction) => cashTransactionMovement(transaction, true)),
+  );
   const count = data?.length ?? 0;
   await recordActivityLog({
     action: 'clear',

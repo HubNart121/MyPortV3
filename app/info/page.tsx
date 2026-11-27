@@ -140,7 +140,8 @@ export default function InfoPage() {
                     <input 
                       type="text" 
                       className="form-input" 
-                      required 
+                      required
+                      maxLength={500}
                       value={formData.title}
                       onChange={e => setFormData({ ...formData, title: e.target.value })}
                     />

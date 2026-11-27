@@ -4,7 +4,7 @@ import { secureError, secureJson } from '@/lib/security/api-response';
 import { isSecurityAccessError } from '@/lib/security/errors';
 import { enforceBackupRateLimit } from '@/lib/security/rate-limit';
 import { SecurityConfigurationError } from '@/lib/security/config';
-import { backupDataSchema } from '@/lib/security/backup-schema';
+import { backupDataSchema, describeBackupIssue } from '@/lib/security/backup-schema';
 import { completeBackupData } from '@/lib/backup';
 
 export const dynamic = 'force-dynamic';
@@ -53,7 +53,15 @@ export async function GET(request: Request) {
     if (limited) return limited;
 
     const backup = completeBackupData(await exportBackupForEmail(user.email));
-    return secureJson(backupDataSchema.parse(backup));
+    const parsed = backupDataSchema.safeParse(backup);
+    if (!parsed.success) {
+      return secureError(
+        500,
+        'BACKUP_RECORD_INVALID',
+        `Export ไม่สำเร็จ มีข้อมูลที่ไม่ผ่านการตรวจ Backup: ${describeBackupIssue(backup, parsed.error.issues[0])} กรุณาแก้ไขรายการนี้แล้วลองใหม่`,
+      );
+    }
+    return secureJson(parsed.data);
   } catch (error) {
     return handledSecurityError(error)
       ?? secureError(500, 'BACKUP_EXPORT_FAILED', 'Unable to export backup');

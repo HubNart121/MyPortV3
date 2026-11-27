@@ -5,7 +5,7 @@ import { fetchFiles } from '@/lib/services/fileService';
 import { fetchInformations } from '@/lib/services/infoService';
 import { fetchPortfolio } from '@/lib/services/portfolioService';
 import { fetchBankAccounts } from '@/lib/services/bankAccountService';
-import { backupDataSchema } from '@/lib/security/backup-schema';
+import { backupDataSchema, describeBackupIssue } from '@/lib/security/backup-schema';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,7 +31,15 @@ export async function GET(request: Request) {
       bank_accounts: bankAccounts,
     });
 
-    return Response.json(backupDataSchema.parse(backup), {
+    const parsed = backupDataSchema.safeParse(backup);
+    if (!parsed.success) {
+      return Response.json({
+        error: {
+          message: `Export ไม่สำเร็จ มีข้อมูลที่ไม่ผ่านการตรวจ Backup: ${describeBackupIssue(backup, parsed.error.issues[0])} กรุณาแก้ไขรายการนี้แล้วลองใหม่`,
+        },
+      }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
+    }
+    return Response.json(parsed.data, {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (caught: unknown) {

@@ -10,7 +10,7 @@ import type { Stock } from '@/lib/types';
 const toNum = (v: unknown) => (v === '' || v === undefined || v === null ? 0 : Number(v));
 
 const schema = z.object({
-  symbol: z.string().min(1, 'Required'),
+  symbol: z.string().min(1, 'Required').max(40, 'Symbol ต้องไม่เกิน 40 ตัวอักษร'),
   name: z.string().optional().nullable(),
   sector: z.string().optional().nullable(),
   status: z.string().min(1, 'Required'),
@@ -159,8 +159,9 @@ export function StockForm({
             <label className="form-label">Symbol *</label>
             <input 
               className="form-input mono" 
-              placeholder="PTT" 
-              {...register('symbol')} 
+              placeholder="PTT"
+              maxLength={40}
+              {...register('symbol')}
               style={{ textTransform: 'uppercase' }} 
               disabled={!!initialData?.id} // Disable symbol change if editing
             />

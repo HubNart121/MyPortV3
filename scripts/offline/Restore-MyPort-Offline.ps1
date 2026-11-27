@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)]
   [string]$BackupZip,
@@ -82,8 +82,12 @@ try {
   & (Join-Path $PSScriptRoot 'Backup-MyPort-Offline.ps1')
   docker compose -f $composeFile stop web api postgrest
   docker cp (Join-Path $temporaryRoot 'postgres.dump') 'my-port-v2-offline-db:/tmp/postgres.dump'
-  docker exec my-port-v2-offline-db pg_restore --exit-on-error -U postgres --clean --if-exists -d postgres /tmp/postgres.dump
-  if ($LASTEXITCODE -ne 0) { throw 'กู้ PostgreSQL หลักไม่สำเร็จ' }
+  # --single-transaction: a failed restore rolls back, so the current database is never left half-replaced.
+  docker exec my-port-v2-offline-db pg_restore --exit-on-error --single-transaction -U postgres --clean --if-exists -d postgres /tmp/postgres.dump
+  if ($LASTEXITCODE -ne 0) {
+    docker compose -f $composeFile up -d
+    throw 'กู้ PostgreSQL หลักไม่สำเร็จ ฐานข้อมูลเดิมไม่ถูกเปลี่ยนแปลงและเปิดระบบกลับแล้ว'
+  }
 
   docker run --rm `
     -v 'my-port-v2-offline-uploads:/data' `

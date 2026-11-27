@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import type { BackupCategoryCounts, BackupData } from '@/lib/types';
 import { BACKUP_CATEGORY_LABELS, completeBackupData, getBackupCategoryCounts } from '@/lib/backup';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
-import { backupDataSchema } from '@/lib/security/backup-schema';
+import { backupDataSchema, describeBackupIssue } from '@/lib/security/backup-schema';
 import { restoreResponseSchema } from '@/lib/security/restore-schema';
 import { apiError } from '@/components/BackupExport';
 import { useToast } from '@/components/Toast';
@@ -92,8 +92,7 @@ export function JsonRestore({ onRestoreComplete }: { onRestoreComplete?: () => v
       if (currentSelection !== selectionId.current) return;
       const parsed = backupDataSchema.safeParse(json);
       if (!parsed.success) {
-        const issue = parsed.error.issues[0];
-        setError(`ไฟล์ Backup ไม่ผ่านการตรวจสอบ (${issue.path.join('.') || 'ไฟล์'}): ${issue.message}`);
+        setError(`ไฟล์ Backup ไม่ผ่านการตรวจสอบ (${describeBackupIssue(json, parsed.error.issues[0])})`);
         return;
       }
       setSourceSchema(parsed.data.schema_version);

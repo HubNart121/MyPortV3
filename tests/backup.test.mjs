@@ -8,7 +8,7 @@ import {
   getBackupContentChecksum,
   getBackupContentSignature,
 } from '../lib/backup.ts';
-import { backupDataSchema } from '../lib/security/backup-schema.ts';
+import { backupDataSchema, describeBackupIssue } from '../lib/security/backup-schema.ts';
 import { runRestoreWrites, settleRestoreOperations } from '../lib/restore-operations.ts';
 
 test('failed deletes drain pending work before rollback can run', async () => {
@@ -336,4 +336,33 @@ test('sale link and note survive backup round trip and older v7 files still vali
   const restored = completeBackupData(olderParsed.data);
   assert.equal(restored.stocks[0].realized_trades[0].link_url, null);
   assert.equal(restored.stocks[0].realized_trades[0].note, null);
+});
+
+test('long knowledge-base entries and notes no longer block the whole backup', () => {
+  const backup = completeCurrentBackup();
+  backup.informations[0].detail = 'ก'.repeat(50_000);
+  backup.stocks[0].note = 'x'.repeat(20_000);
+  const completed = completeBackupData(backup);
+  const parsed = backupDataSchema.safeParse(completed);
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.data.informations[0].detail.length, 50_000);
+});
+
+test('a failing record is named by its stock and date, not only by array indexes', () => {
+  const backup = completeCurrentBackup();
+  backup.stocks[0].dividend_payments[0].net_amount = -5;
+  backup.manifest = createBackupManifest(backup);
+  const parsed = backupDataSchema.safeParse(backup);
+  assert.equal(parsed.success, false);
+  assert.match(
+    describeBackupIssue(backup, parsed.error.issues[0]),
+    /^หุ้น PTT › เงินปันผล 2026-08-30 › net_amount: /,
+  );
+
+  const unnamed = { stocks: [{ buy_rounds: [{}] }] };
+  assert.equal(
+    describeBackupIssue(unnamed, { path: ['stocks', 0, 'buy_rounds', 0, 'price'], message: 'Required' }),
+    'หุ้น #1 › รอบซื้อ #1 › price: Required',
+  );
+  assert.equal(describeBackupIssue({}, { path: [], message: 'Invalid' }), 'ไฟล์: Invalid');
 });

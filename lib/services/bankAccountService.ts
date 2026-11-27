@@ -10,7 +10,12 @@ import {
 } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from '../firebase';
 import { getSupabase } from '../supabase';
-import type { BankAccount, BankAccountType } from '../types';
+import type { BankAccount } from '../types';
+import {
+  hasBankAccountMovement,
+  planBankAccountMovements,
+  type BankAccountMovement,
+} from '../bankAccountMovements';
 import { recordActivityLog } from './activityLogService';
 
 const COLLECTION_NAME = 'bank_accounts';
@@ -70,18 +75,26 @@ export async function deleteBankAccount(id: string): Promise<void> {
   await recordActivityLog({ action: 'delete', category: 'cash', target_label: 'Bank Account', summary: 'ลบบัญชีเงินฝาก', metadata: { target_id: id } });
 }
 
-export async function applyBankAccountMovement(
-  accountType: BankAccountType,
-  delta: number,
-): Promise<void> {
-  const account = (await fetchBankAccounts()).find((item) => item.account_type === accountType);
-  if (!account) throw new Error(`ยังไม่มีบัญชีเงินฝากประเภท ${accountType} สำหรับรับรายการนี้`);
-  const nextBalance = Number(account.balance) + Number(delta);
-  if (nextBalance < 0) throw new Error(`ยอดบัญชี ${accountType} ไม่พอสำหรับรายการถอนเงิน`);
-  await updateBankAccount(account.id, {
-    account_number: account.account_number,
-    account_type: account.account_type,
-    balance: nextBalance,
-    note: account.note,
-  });
+/**
+ * Call before saving the record that causes the movements, so a missing account or an
+ * insufficient balance rejects the save instead of leaving a saved record behind an error.
+ */
+export async function checkBankAccountMovements(movements: BankAccountMovement[]): Promise<void> {
+  if (!hasBankAccountMovement(movements)) return;
+  planBankAccountMovements(await fetchBankAccounts(), movements);
+}
+
+/** Applies the net movement per account after the record has been saved. */
+export async function applyBankAccountMovements(movements: BankAccountMovement[]): Promise<void> {
+  if (!hasBankAccountMovement(movements)) return;
+  const accounts = await fetchBankAccounts();
+  for (const { accountType, delta } of planBankAccountMovements(accounts, movements)) {
+    const account = accounts.find((item) => item.account_type === accountType)!;
+    await updateBankAccount(account.id, {
+      account_number: account.account_number,
+      account_type: account.account_type,
+      balance: Number(account.balance) + delta,
+      note: account.note,
+    });
+  }
 }

@@ -35,7 +35,14 @@ export async function POST(request: Request) {
 
     const backup = completeBackupData(parsed.data);
     const { data, error } = await getSupabase().rpc('restore_backup_v5', { payload: backup });
-    if (error) throw error;
+    if (error) {
+      // The function runs in one transaction, so a rejected restore leaves the data unchanged.
+      // Pass the database's reason through (for example a sale that exceeds the shares held).
+      console.error('[offline-api] restore_backup_v5 failed', error);
+      return Response.json({
+        error: { message: `Restore Local PostgreSQL ไม่สำเร็จ ข้อมูลเดิมไม่ถูกเปลี่ยนแปลง: ${error.message}` },
+      }, { status: 500 });
+    }
 
     const counts = backupCategoryCountsSchema.safeParse(data);
     if (!counts.success) throw new Error('Database returned invalid restore counts');

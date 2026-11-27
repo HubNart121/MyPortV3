@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { isOfflineMode } from '@/lib/app-mode';
 import type { BackupCategoryCounts, BackupData } from '@/lib/types';
 import { BACKUP_CATEGORY_LABELS, completeBackupData, getBackupCategoryCounts } from '@/lib/backup';
-import { backupDataSchema } from '@/lib/security/backup-schema';
+import { backupDataSchema, describeBackupIssue } from '@/lib/security/backup-schema';
 import { auth, isFirebaseConfigured } from '@/lib/firebase';
 import { fetchFiles } from '@/lib/services/fileService';
 import { fetchInformations } from '@/lib/services/infoService';
@@ -69,6 +69,7 @@ export function BackupExport() {
         if (!parsed.success) throw new Error('ข้อมูล Backup จาก Server ไม่ครบตามรูปแบบที่กำหนด');
         backup = completeBackupData(parsed.data);
       } else {
+        // Same check the server routes apply, so a bad record is named instead of exported.
         const [stocks, files, informations, cashTransactions, bankAccounts] = await Promise.all([
           fetchPortfolio(),
           fetchFiles(),
@@ -85,6 +86,10 @@ export function BackupExport() {
           cash_transactions: cashTransactions,
           bank_accounts: bankAccounts,
         });
+        const parsed = backupDataSchema.safeParse(backup);
+        if (!parsed.success) {
+          throw new Error(`Export ไม่สำเร็จ มีข้อมูลที่ไม่ผ่านการตรวจ Backup: ${describeBackupIssue(backup, parsed.error.issues[0])}`);
+        }
       }
       setExportCounts(getBackupCategoryCounts(backup));
       downloadBackup(backup);

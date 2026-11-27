@@ -29,7 +29,7 @@ import { SellModal } from '@/components/SellModal';
 import type { SellFormData } from '@/components/SellModal';
 import { DividendAccumulationChart } from '@/components/DividendAccumulationChart';
 import { ShareStockButton } from '@/components/ShareStockButton';
-import { applyBankAccountMovement } from '@/lib/services/bankAccountService';
+import { applyBankAccountMovements, checkBankAccountMovements } from '@/lib/services/bankAccountService';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -131,6 +131,8 @@ export default function StockDetailPage({ params }: PageProps) {
   const handleAddDividend = async (data: DividendPaymentFormData) => {
     const gross = data.dividend_per_share * data.shares_held;
     const net = gross * (1 - (data.tax_pct ?? 10) / 100);
+    const movements = [{ portType: raw.port_type, delta: net }];
+    await checkBankAccountMovements(movements);
     await addStockChild<DividendPayment>(id, 'dividend_payments', {
       pay_date: data.pay_date,
       dividend_per_share: data.dividend_per_share,
@@ -139,7 +141,7 @@ export default function StockDetailPage({ params }: PageProps) {
       gross_amount: gross,
       net_amount: net,
     });
-    await applyBankAccountMovement(raw.port_type as 'Business' | 'Private', net);
+    await applyBankAccountMovements(movements);
     toast.show('บันทึกรับเงินปันผลสำเร็จ', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
@@ -149,6 +151,12 @@ export default function StockDetailPage({ params }: PageProps) {
   const handleEditDividend = async (divId: string, data: DividendPaymentFormData) => {
     const gross = data.dividend_per_share * data.shares_held;
     const net = gross * (1 - (data.tax_pct ?? 10) / 100);
+    const previous = dividends.find((item) => item.id === divId);
+    const movements = [
+      ...(previous ? [{ portType: raw.port_type, delta: -Number(previous.net_amount) }] : []),
+      { portType: raw.port_type, delta: net },
+    ];
+    await checkBankAccountMovements(movements);
     await updateStockChild(id, 'dividend_payments', divId, {
         pay_date: data.pay_date,
         dividend_per_share: data.dividend_per_share,
@@ -157,9 +165,7 @@ export default function StockDetailPage({ params }: PageProps) {
         gross_amount: gross,
         net_amount: net,
       });
-    const previous = dividends.find((item) => item.id === divId);
-    if (previous) await applyBankAccountMovement(raw.port_type as 'Business' | 'Private', -Number(previous.net_amount));
-    await applyBankAccountMovement(raw.port_type as 'Business' | 'Private', net);
+    await applyBankAccountMovements(movements);
     toast.show('แก้ไขรายการปันผลสำเร็จ', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });
@@ -168,8 +174,10 @@ export default function StockDetailPage({ params }: PageProps) {
 
   const handleDeleteDividend = async (divId: string) => {
     const previous = dividends.find((item) => item.id === divId);
+    const movements = previous ? [{ portType: raw.port_type, delta: -Number(previous.net_amount) }] : [];
+    await checkBankAccountMovements(movements);
     await deleteStockChild(id, 'dividend_payments', divId);
-    if (previous) await applyBankAccountMovement(raw.port_type as 'Business' | 'Private', -Number(previous.net_amount));
+    await applyBankAccountMovements(movements);
     toast.show('ลบรายการเงินปันผลแล้ว', 'success');
     queryClient.invalidateQueries({ queryKey: ['stock', id] });
     queryClient.invalidateQueries({ queryKey: ['portfolio'] });

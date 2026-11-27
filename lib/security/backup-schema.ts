@@ -4,7 +4,9 @@ import { BANK_ACCOUNT_TYPE, RISK_CATEGORY } from '../types.ts';
 import { stockIdentityKey } from '../stock-country.ts';
 
 const shortText = z.string().max(500);
-const nullableText = z.string().max(10_000).nullable();
+// Knowledge-base details and notes have no length limit in the forms; a tighter cap here
+// made one long entry block the whole export. The 5 MB restore limit still bounds the file.
+const nullableText = z.string().max(100_000).nullable();
 const riskCategory = z.enum(RISK_CATEGORY).nullable();
 const positiveOrZero = z.number().finite().nonnegative();
 const documentId = z.string().min(1).max(200).refine((value) => !value.includes('/'), {
@@ -139,6 +141,44 @@ const backupManifestSchema = z.object({
   }),
   content_checksum: z.string().regex(/^fnv1a64:[0-9a-f]{16}$/).optional(),
 });
+
+const BACKUP_PATH_LABELS: Record<string, string> = {
+  stocks: 'หุ้น',
+  buy_rounds: 'รอบซื้อ',
+  realized_trades: 'รายการขาย',
+  dividend_payments: 'เงินปันผล',
+  cash_transactions: 'ฝาก / ถอน',
+  files: 'รายการไฟล์',
+  informations: 'คลังความรู้',
+  bank_accounts: 'บัญชีธนาคาร',
+};
+const RECORD_NAME_FIELDS = ['symbol', 'title', 'name', 'buy_date', 'sell_date', 'pay_date', 'transaction_date', 'account_type'];
+
+/**
+ * Names the record a validation issue belongs to, e.g. "หุ้น PTT › เงินปันผล 2026-05-01 › net_amount",
+ * so the user can find and fix it instead of seeing only array indexes.
+ */
+export function describeBackupIssue(data: unknown, issue: { path: PropertyKey[]; message: string }): string {
+  const parts: string[] = [];
+  let node: unknown = data;
+  for (let index = 0; index < issue.path.length; index += 1) {
+    const key = issue.path[index];
+    const child = (node as Record<PropertyKey, unknown> | null | undefined)?.[key];
+    const label = typeof key === 'string' ? BACKUP_PATH_LABELS[key] : undefined;
+    const position = issue.path[index + 1];
+    if (label && typeof position === 'number' && Array.isArray(child)) {
+      const record = child[position] as Record<string, unknown> | undefined;
+      const nameField = RECORD_NAME_FIELDS.find((field) => typeof record?.[field] === 'string' && record[field] !== '');
+      parts.push(`${label} ${nameField ? String(record![nameField]).slice(0, 60) : `#${position + 1}`}`);
+      node = record;
+      index += 1;
+      continue;
+    }
+    parts.push(String(key));
+    node = child;
+  }
+  return `${parts.join(' › ') || 'ไฟล์'}: ${issue.message}`;
+}
 
 export const backupDataSchema = z.object({
   version: z.string().min(1).max(100),

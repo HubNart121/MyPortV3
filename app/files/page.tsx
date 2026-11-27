@@ -175,7 +175,8 @@ export default function FilesPage() {
                     <input 
                       type="text" 
                       className="form-input" 
-                      required 
+                      required
+                      maxLength={500}
                       value={formData.name}
                       onChange={e => setFormData({ ...formData, name: e.target.value })}
                     />
