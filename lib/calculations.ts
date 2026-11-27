@@ -107,6 +107,11 @@ export function calculatePositionTimeline(
   };
 }
 
+/** Annual dividend forecast per share; the legacy per-share field covers stocks saved before the forecast existed. */
+export function expectedDividendPerShare(stock: Pick<Stock, 'expected_dividend_per_year' | 'dividend_per_share'>): number {
+  return Number(stock.expected_dividend_per_year ?? 0) || Number(stock.dividend_per_share ?? 0);
+}
+
 export function calcStats(
   stock: Stock,
   rounds: BuyRound[],
@@ -137,9 +142,7 @@ export function calcStats(
   
   const dividend_per_share = stock.dividend_per_share ?? 0;
   const total_dividend = dividend_per_share * active_shares;
-  // New annual forecast takes precedence; retain the legacy per-share value for old stocks.
-  const expected_dividend_per_share = Number(stock.expected_dividend_per_year ?? 0) || dividend_per_share;
-  const expected_dividend = expected_dividend_per_share * active_shares;
+  const expected_dividend = expectedDividendPerShare(stock) * active_shares;
   
   const dividend_yield_pct = avg_cost > 0 ? (dividend_per_share / avg_cost) * 100 : 0;
   const target_price = stock.target_price ?? 0;

@@ -12,6 +12,7 @@ const navItems = [
   { href: '/stocks/new', label: 'Add Stock', icon: '+' },
   { href: '/history', label: 'Trading History', icon: '▤' },
   { href: '/dividends', label: 'Dividend', icon: '฿' },
+  { href: '/dividend-forecast', label: 'เงินปันผลคาดการณ์/ปี', icon: '◎' },
   { href: '/transactions', label: 'ฝากเงิน / ถอนเงิน', icon: '⇄' },
   { href: '/bank-accounts', label: 'บัญชีเงินฝาก', icon: '▣' },
   { href: '/files', label: 'จัดการไฟล์ (Files)', icon: '📂' },

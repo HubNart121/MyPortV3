@@ -1,8 +1,8 @@
-import { utils, write, type WorkSheet } from 'xlsx';
+import { utils, write, type WorkBook, type WorkSheet } from 'xlsx';
 
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const CURRENCY_FORMAT = '"฿"#,##0.00;[Red]-"฿"#,##0.00';
-const DATE_FORMAT = 'dd/mm/yyyy';
+export const CURRENCY_FORMAT = '"฿"#,##0.00;[Red]-"฿"#,##0.00';
+export const DATE_FORMAT = 'dd/mm/yyyy';
 
 export interface DividendPaymentExportItem {
   pay_date: string;
@@ -34,13 +34,13 @@ export interface DividendExcelInput {
   filterLabel: string;
 }
 
-function dateCell(isoDate: string): Date | string {
+export function dateCell(isoDate: string): Date | string {
   const [year, month, day] = isoDate.split('-').map(Number);
   if (!year || !month || !day) return isoDate;
   return new Date(year, month - 1, day);
 }
 
-function formatColumns(worksheet: WorkSheet, columns: string[], fromRow: number, toRow: number, format: string) {
+export function formatColumns(worksheet: WorkSheet, columns: string[], fromRow: number, toRow: number, format: string) {
   for (let row = fromRow; row <= toRow; row += 1) {
     columns.forEach((column) => {
       const cell = worksheet[`${column}${row}`];
@@ -50,7 +50,7 @@ function formatColumns(worksheet: WorkSheet, columns: string[], fromRow: number,
 }
 
 /** Writes a SUM row below the data, outside the autofilter range so sorting never moves it. */
-function addTotalRow(
+export function addTotalRow(
   worksheet: WorkSheet,
   dataRowCount: number,
   label: string,
@@ -72,7 +72,7 @@ function addTotalRow(
   worksheet['!ref'] = utils.encode_range({ s: { r: 0, c: 0 }, e: { r: totalRow - 1, c: lastColumn } });
 }
 
-function sum<T>(items: T[], pick: (item: T) => number): number {
+export function sum<T>(items: T[], pick: (item: T) => number): number {
   return items.reduce((total, item) => total + pick(item), 0);
 }
 
@@ -181,12 +181,16 @@ export function downloadDividendExcel({ payments, stocks, filterLabel }: Dividen
   utils.book_append_sheet(workbook, createPaymentsSheet(payments), 'Dividend Payments');
   utils.book_append_sheet(workbook, createStocksSheet(stocks), 'By Stock');
 
+  saveWorkbook(workbook, `PORT_TRACK_Dividend_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+export function saveWorkbook(workbook: WorkBook, fileName: string) {
   const output = write(workbook, { type: 'array', bookType: 'xlsx', compression: true, cellStyles: true });
   const blob = new Blob([output], { type: MIME_XLSX });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `PORT_TRACK_Dividend_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  anchor.download = fileName;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
